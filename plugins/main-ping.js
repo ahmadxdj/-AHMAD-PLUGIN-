@@ -17,14 +17,22 @@ const IMAGES = [
     "https://files.catbox.moe/2maqd9.jpg"
 ];
 
-// --- RANDOM NEWSLETTER CHANNELS ---
+// --- RANDOM NEWSLETTER CHANNELS (3 channels) ---
 const NEWSLETTER_CHANNELS = [
-    { jid: '120363426472060176@newsletter', name: 'AHMAD-MD TECH' },
-    { jid: '120363427280163261@newsletter', name: 'AHMAD-MD TECH' }
+    { jid: '120363427280163261@newsletter', name: 'AHMAD-MD TECH' },
+    { jid: '120363431481085222@newsletter', name: 'AHMAD-MD TECH' },
+    { jid: '120363426472060176@newsletter', name: 'AHMAD-MD TECH' }
 ];
 
+// Har call par random channel, lagatar same repeat na ho
+let lastNewsletterIndex = -1;
 const getRandomNewsletter = () => {
-    return NEWSLETTER_CHANNELS[Math.floor(Math.random() * NEWSLETTER_CHANNELS.length)];
+    let idx;
+    do {
+        idx = Math.floor(Math.random() * NEWSLETTER_CHANNELS.length);
+    } while (idx === lastNewsletterIndex && NEWSLETTER_CHANNELS.length > 1);
+    lastNewsletterIndex = idx;
+    return NEWSLETTER_CHANNELS[idx];
 };
 
 // Image pehle download hoti hai (4 sec limit) aur yaad rakhi jati hai,
