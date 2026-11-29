@@ -80,7 +80,7 @@ cmd({
     react: "💾",
     filename: __filename
 }, async (sock, msg, m, { from, reply, isCreator }) => {
-    if (!isCreator) return reply("*📛 ᴛʜɪs ɪs ᴀɴ ᴏᴡɴᴇʀ ᴄᴏᴍᴍᴀɴᴅ.*");
+    if (!isCreator) return reply("*📛 ᴛʜɪs ɪs ᴀʜᴍᴀᴅ ʜᴀssᴀɴ's ᴄᴏᴍᴍᴀɴᴅ.*");
 
     try {
         const store = loadSavedStickers();
@@ -94,7 +94,7 @@ cmd({
 
         if (!targetSticker) {
             return await sock.sendMessage(from, {
-                text: `💾 *Save Sticker*\n\n📌 Reply to any sticker\n💾 Type: *.sts*\n📦 Max: 1 MB`
+                text: `💾 *sᴀᴠᴇ sᴛɪᴄᴋᴇʀ*\n\n📌 ʀᴇᴘʟʏ ᴛᴏ ᴀɴʏ sᴛɪᴄᴋᴇʀ\n💾 ᴛʏᴘᴇ: *.sts*\n📦 ᴍᴀx: 1 ᴍʙ\n\n👑 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`
             }, { quoted: msg });
         }
 
@@ -115,7 +115,7 @@ cmd({
 
         if (actualSize > MAX_STICKER_BYTES) {
             return await sock.sendMessage(from, {
-                text: `❌ *Sticker Too Big*\n\n📦 Size: ${(actualSize / 1024 / 1024).toFixed(2)} MB\n📏 Max: 1 MB`
+                text: `❌ *sᴛɪᴄᴋᴇʀ ᴛᴏᴏ ʙɪɢ*\n\n📦 sɪᴢᴇ: ${(actualSize / 1024 / 1024).toFixed(2)} ᴍʙ\n📏 ᴍᴀx: 1 ᴍʙ\n\n👑 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`
             }, { quoted: msg });
         }
 
@@ -153,13 +153,13 @@ cmd({
         await sock.sendMessage(from, { react: { text: '✅', key: msg.key } }).catch(() => {});
 
         return await sock.sendMessage(from, {
-            text: `✅ *Sticker Saved*\n\n📦 Size: ${(actualSize / 1024).toFixed(1)} KB\n\n⚡ *How to use .rs*\n📌 Reply to any message, then:\n\n• *.rs* → 20 reactions (default)\n• *.rs 10* → 10 reactions\n• *.rs 1* → 1 reaction\n\n📏 Range: 1 – 20\n⏳ Cooldown: 5 min between uses`
+            text: `✅ *sᴛɪᴄᴋᴇʀ sᴀᴠᴇᴅ*\n\n📦 sɪᴢᴇ: ${(actualSize / 1024).toFixed(1)} ᴋʙ\n\n⚡ *ʜᴏᴡ ᴛᴏ ᴜsᴇ .rs*\n📌 ʀᴇᴘʟʏ ᴛᴏ ᴀɴʏ ᴍᴇssᴀɢᴇ, ᴛʜᴇɴ:\n\n• *.rs* → 20 ʀᴇᴀᴄᴛɪᴏɴs (ᴅᴇꜰᴀᴜʟᴛ)\n• *.rs 10* → 10 ʀᴇᴀᴄᴛɪᴏɴs\n• *.rs 1* → 1 ʀᴇᴀᴄᴛɪᴏɴ\n\n📏 ʀᴀɴɢᴇ: 1 – 20\n⏳ ᴄᴏᴏʟᴅᴏᴡɴ: 5 ᴍɪɴ ʙᴇᴛᴡᴇᴇɴ ᴜsᴇs\n\n👑 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`
         }, { quoted: msg });
 
     } catch (e) {
         console.error('[saveStickerCommand Error]:', e);
         return await sock.sendMessage(from, {
-            text: `❌ *Error*\n\n${e.message || 'Unknown error'}`
+            text: `❌ *ᴇʀʀᴏʀ*\n\n${e.message || 'ᴜɴᴋɴᴏᴡɴ ᴇʀʀᴏʀ'}\n\n👑 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`
         }, { quoted: msg });
     }
 });
@@ -172,7 +172,7 @@ cmd({
     react: "⚡",
     filename: __filename
 }, async (sock, msg, m, { from, args, reply, isCreator }) => {
-    if (!isCreator) return reply("*📛 ᴛʜɪs ɪs ᴀɴ ᴏᴡɴᴇʀ ᴄᴏᴍᴍᴀɴᴅ.*");
+    if (!isCreator) return reply("*📛 ᴛʜɪs ɪs ᴀʜᴍᴀᴅ ʜᴀssᴀɴ's ᴄᴏᴍᴍᴀɴᴅ.*");
 
     try {
         const rawArgs = (args || []).map(a => String(a).trim()).filter(Boolean);
@@ -183,13 +183,13 @@ cmd({
 
         if (!stanzaId) {
             return await sock.sendMessage(from, {
-                text: `⚡ *Sticker Reaction*\n\n⚠️ Reply to a message first\n⚡ Default: *.rs* → 20x\n⚡ Custom: *.rs 1* → 1x\n⚡ Range: 1 – 20\n⏳ Cooldown: 5 min`
+                text: `⚡ *sᴛɪᴄᴋᴇʀ ʀᴇᴀᴄᴛɪᴏɴ*\n\n⚠️ ʀᴇᴘʟʏ ᴛᴏ ᴀ ᴍᴇssᴀɢᴇ ꜰɪʀsᴛ\n⚡ ᴅᴇꜰᴀᴜʟᴛ: *.rs* → 20x\n⚡ ᴄᴜsᴛᴏᴍ: *.rs 1* → 1x\n⚡ ʀᴀɴɢᴇ: 1 – 20\n⏳ ᴄᴏᴏʟᴅᴏᴡɴ: 5 ᴍɪɴ\n\n👑 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`
             }, { quoted: msg });
         }
 
         if (quotedMsgContent?.stickerMessage) {
             return await sock.sendMessage(from, {
-                text: `⚠️ *Invalid Target*\n\n📌 You replied to a sticker.\n💡 Reply to a *normal message* instead.\n\n⚡ Usage: *.rs* / *.rs 10* / *.rs 1*`
+                text: `⚠️ *ɪɴᴠᴀʟɪᴅ ᴛᴀʀɢᴇᴛ*\n\n📌 ʏᴏᴜ ʀᴇᴘʟɪᴇᴅ ᴛᴏ ᴀ sᴛɪᴄᴋᴇʀ.\n💡 ʀᴇᴘʟʏ ᴛᴏ ᴀ *ɴᴏʀᴍᴀʟ ᴍᴇssᴀɢᴇ* ɪɴsᴛᴇᴀᴅ.\n\n⚡ ᴜsᴀɢᴇ: *.rs* / *.rs 10* / *.rs 1*\n\n👑 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`
             }, { quoted: msg });
         }
 
@@ -219,7 +219,7 @@ cmd({
         const s = store.sticker;
         if (!s) {
             return await sock.sendMessage(from, {
-                text: `⚠️ *No Sticker Saved*\n\n📭 Empty\n💾 Reply sticker with *.sts*`
+                text: `⚠️ *ɴᴏ sᴛɪᴄᴋᴇʀ sᴀᴠᴇᴅ*\n\n📭 ᴇᴍᴘᴛʏ\n💾 ʀᴇᴘʟʏ sᴛɪᴄᴋᴇʀ ᴡɪᴛʜ *.sts*\n\n👑 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`
             }, { quoted: msg });
         }
 
@@ -229,7 +229,7 @@ cmd({
         if (lastUsedAt > 0 && elapsed < RS_COOLDOWN_MS) {
             const remaining = RS_COOLDOWN_MS - elapsed;
             return await sock.sendMessage(from, {
-                text: `⏳ *Cooldown Active*\n\nWait *${formatCooldown(remaining)}* before using *.rs* again.\n\n📌 Cooldown: 5 minutes between reactions`
+                text: `⏳ *ᴄᴏᴏʟᴅᴏᴡɴ ᴀᴄᴛɪᴠᴇ*\n\nᴡᴀɪᴛ *${formatCooldown(remaining)}* ʙᴇꜰᴏʀᴇ ᴜsɪɴɢ *.rs* ᴀɢᴀɪɴ.\n\n📌 ᴄᴏᴏʟᴅᴏᴡɴ: 5 ᴍɪɴᴜᴛᴇs ʙᴇᴛᴡᴇᴇɴ ʀᴇᴀᴄᴛɪᴏɴs\n\n👑 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`
             }, { quoted: msg });
         }
 
@@ -300,7 +300,7 @@ cmd({
     } catch (e) {
         console.error('[repeatReactCommand Error]:', e);
         return await sock.sendMessage(from, {
-            text: `❌ *Error*\n\n${e.message || 'Unknown error'}`
+            text: `❌ *ᴇʀʀᴏʀ*\n\n${e.message || 'ᴜɴᴋɴᴏᴡɴ ᴇʀʀᴏʀ'}\n\n👑 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`
         }, { quoted: msg });
     }
 });
@@ -313,20 +313,20 @@ cmd({
     filename: __filename
 }, async (client, message, match, { from, isCreator, reply, text }) => {
     try {
-        if (!isCreator) return await reply("*📛 Owner Only Command*");
+        if (!isCreator) return await reply("*📛 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ ᴏᴡɴᴇʀ ᴏɴʟʏ ᴄᴏᴍᴍᴀɴᴅ*");
 
         let inputText = typeof text === 'string' ? text : (typeof match === 'string' ? match : match?.text || "");
         const args = inputText.trim().split(/\s+/);
 
         if (args.length < 2) {
-            return await reply("*🍁 Usage:* `.paymsg <grouplink> <message>`");
+            return await reply("*🍁 ᴜsᴀɢᴇ:* `.paymsg <ɢʀᴏᴜᴘʟɪɴᴋ> <ᴍᴇssᴀɢᴇ>`\n\n👑 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ");
         }
 
         const groupLink = args[0];
         const noteText = args.slice(1).join(" ");
 
         const inviteMatch = groupLink.match(/chat\.whatsapp\.com\/([a-zA-Z0-9]+)/);
-        if (!inviteMatch) return await reply("❌ Invalid group link format.");
+        if (!inviteMatch) return await reply("❌ ɪɴᴠᴀʟɪᴅ ɢʀᴏᴜᴘ ʟɪɴᴋ ꜰᴏʀᴍᴀᴛ.\n\n👑 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ");
 
         const inviteCode = inviteMatch[1];
         let targetJid = null;
@@ -335,7 +335,7 @@ cmd({
             const groupInfo = await client.groupGetInviteInfo(inviteCode);
             targetJid = groupInfo.id;
         } catch (e) {
-            return await reply("❌ Failed to get group info. (Is the bot inside the group?)");
+            return await reply("❌ ꜰᴀɪʟᴇᴅ ᴛᴏ ɢᴇᴛ ɢʀᴏᴜᴘ ɪɴꜰᴏ. (ɪs ᴛʜᴇ ʙᴏᴛ ɪɴsɪᴅᴇ ᴛʜᴇ ɢʀᴏᴜᴘ?)\n\n👑 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ");
         }
 
         const randomAmount = Math.floor(Math.random() * 500) + 1;
@@ -376,6 +376,6 @@ cmd({
 
     } catch (error) {
         console.error("paymsg Error:", error);
-        await reply(`💢 Error: ${error.message}`);
+        await reply(`💢 ᴇʀʀᴏʀ: ${error.message}\n\n👑 ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`);
     }
 });
