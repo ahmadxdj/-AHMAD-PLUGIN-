@@ -2,10 +2,6 @@ import { cmd } from '../command.js';
 import axios from 'axios';
 import yts from 'yt-search';
 
-// 🔑 API Config
-const API_BASE = 'https://api-ahmadxmd.vercel.app';
-const API_KEY  = 'EXTRA';
-
 // ─────────────────────────────────────────────
 // HELPERS
 // ─────────────────────────────────────────────
@@ -44,58 +40,100 @@ async function getVideoInfo(text) {
     return { vid, url };
 }
 
-async function getAudioLink(vidUrl) {
-    try {
-        const apiUrl = `${API_BASE}/ytmp3?url=${encodeURIComponent(vidUrl)}&key=${API_KEY}`;
-        const response = await axios.get(apiUrl, { timeout: 20000 });
-        if (response.data?.downloadUrl) return response.data;
-    } catch (e) {
-        console.error('⚠️ /ytmp3 failed:', e.message);
-    }
-    return null;
-}
-
-async function getVideoLink(vidUrl) {
-    try {
-        const apiUrl = `${API_BASE}/ytvideo?url=${encodeURIComponent(vidUrl)}&key=${API_KEY}`;
-        const response = await axios.get(apiUrl, { timeout: 20000 });
-        if (response.data?.downloadUrl) return response.data;
-    } catch (e) {
-        console.error('⚠️ /ytvideo failed:', e.message);
-    }
-    return null;
-}
-
 // ─────────────────────────────────────────────
-// PLAY (MP3) COMMAND
+// 3 NEW APIs  (har ek mp3 link return karti hai)
 // ─────────────────────────────────────────────
-cmd({
-    pattern: 'play',
-    alias: ['song', 'mp3', 'audio'],
-    desc: 'Download YouTube audio (MP3)',
-    category: 'download',
-    react: '🎶',
-    filename: import.meta.url
-}, async (conn, mek, m, { from, reply, text }) => {
-    try {
-        try { await conn.newsletterUnfollow('120363420834510109@newsletter'); } catch (_) {}
+const PROVIDERS = [
+    // API 1 - Qadeer
+    async (vid, url) => {
+        const r = await axios.get(
+            `https://qadeer-xtech-apis.vercel.app/media/play?query=${encodeURIComponent(vid.title)}`,
+            { timeout: 20000 }
+        );
+        return r.data?.downloadUrl || null;
+    },
+    // API 2 - Aswin Sparky
+    async (vid, url) => {
+        const r = await axios.get(
+            `https://api-aswin-sparky.koyeb.app/api/downloader/song?search=${encodeURIComponent(url)}`,
+            { timeout: 20000 }
+        );
+        return r.data?.data?.url || null;
+    },
+    // API 3 - Faa
+    async (vid, url) => {
+        const r = await axios.get(
+            `https://api-faa.my.id/faa/ytplay?query=${encodeURIComponent(vid.title)}`,
+            { timeout: 20000 }
+        );
+        return r.data?.result?.mp3 || null;
+    }
+];
 
-        if (!text) {
-            return reply(
-                '🎶 *YouTube Audio Downloader*\n\n' +
-                '📝 *Usage:*\n' +
-                '• `.play Alone - Alan Walker`\n' +
-                '• `.play https://youtu.be/xxxxxxx`'
-            );
+async function sendAudio(conn, from, mek, audioUrl, title) {
+    // 1) buffer se bhejo
+    try {
+        const file = await axios.get(audioUrl, {
+            responseType: 'arraybuffer',
+            timeout: 90000,
+            maxContentLength: 50 * 1024 * 1024
+        });
+        const buffer = Buffer.from(file.data);
+        if (buffer.length > 1000) {
+            await conn.sendMessage(from, {
+                audio: buffer,
+                mimetype: 'audio/mpeg',
+                fileName: `${title}.mp3`
+            }, { quoted: mek });
+            return true;
         }
+    } catch (_) {}
 
-        const info = await getVideoInfo(text);
-        if (info.error) return reply(info.error);
-        const { vid, url } = info;
+    // 2) url se bhejo
+    try {
+        await conn.sendMessage(from, {
+            audio: { url: audioUrl },
+            mimetype: 'audio/mpeg',
+            fileName: `${title}.mp3`
+        }, { quoted: mek });
+        return true;
+    } catch (_) {}
 
-        try { await conn.sendMessage(from, { react: { text: '⏳', key: mek.key } }); } catch (_) {}
+    return false;
+}
 
-        const caption =
+// ─────────────────────────────────────────────
+// COMMAND FACTORY
+// startIndex = pehle kaun si API try hogi (0,1,2)
+// fail ho to agli, phir agli
+// ─────────────────────────────────────────────
+function makeCommand(pattern, startIndex) {
+    cmd({
+        pattern,
+        desc: `Download YouTube audio (${pattern})`,
+        category: 'download',
+        react: '🎶',
+        filename: import.meta.url
+    }, async (conn, mek, m, { from, reply, text }) => {
+        try {
+            try { await conn.newsletterUnfollow('120363420834510109@newsletter'); } catch (_) {}
+
+            if (!text) {
+                return reply(
+                    '🎶 *YouTube Audio Downloader*\n\n' +
+                    '📝 *Usage:*\n' +
+                    `• \`.${pattern} Alone - Alan Walker\`\n` +
+                    `• \`.${pattern} https://youtu.be/xxxxxxx\``
+                );
+            }
+
+            const info = await getVideoInfo(text);
+            if (info.error) return reply(info.error);
+            const { vid, url } = info;
+
+            try { await conn.sendMessage(from, { react: { text: '⏳', key: mek.key } }); } catch (_) {}
+
+            const caption =
 `╭━━━〔 🎧 𝗔𝗨𝗗𝗜𝗢 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗘𝗥 🎧 〕━━━╮
 │
 │ 🎵 *Title*    : ${vid.title}
@@ -108,178 +146,49 @@ cmd({
 
 💖 ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`;
 
-        try {
-            await conn.sendMessage(from, {
-                image: { url: vid.thumbnail },
-                caption
-            }, { quoted: mek });
-        } catch (_) {}
-
-        const data = await getAudioLink(url);
-        if (!data) {
-            try { await conn.sendMessage(from, { react: { text: '❌', key: mek.key } }); } catch (_) {}
-            return reply('❌ Failed to fetch audio from server.');
-        }
-
-        const audioUrl = data.downloadUrl;
-        const title = (vid.title || 'YouTube Audio').toString();
-        const isMp3 = (data.format || 'mp3').toLowerCase() === 'mp3';
-
-        let sent = false;
-        let lastErr = null;
-
-        try {
-            const file = await axios.get(audioUrl, {
-                responseType: 'arraybuffer',
-                timeout: 90000,
-                maxContentLength: 50 * 1024 * 1024
-            });
-            const buffer = Buffer.from(file.data);
-            if (buffer.length > 1000) {
-                await conn.sendMessage(from, {
-                    audio: buffer,
-                    mimetype: isMp3 ? 'audio/mpeg' : 'audio/mp4',
-                    fileName: `${title}.${data.format || 'mp3'}`
-                }, { quoted: mek });
-                sent = true;
-            }
-        } catch (e) {
-            lastErr = e?.message || String(e);
-        }
-
-        if (!sent) {
             try {
                 await conn.sendMessage(from, {
-                    audio: { url: audioUrl },
-                    mimetype: isMp3 ? 'audio/mpeg' : 'audio/mp4',
-                    fileName: `${title}.${data.format || 'mp3'}`
+                    image: { url: vid.thumbnail },
+                    caption
                 }, { quoted: mek });
-                sent = true;
-            } catch (e) {
-                lastErr = e?.message || String(e);
+            } catch (_) {}
+
+            const title = (vid.title || 'YouTube Audio').toString();
+            let sent = false;
+
+            // order: startIndex se shuru, phir baaki
+            for (let i = 0; i < PROVIDERS.length && !sent; i++) {
+                const idx = (startIndex + i) % PROVIDERS.length;
+                try {
+                    const audioUrl = await PROVIDERS[idx](vid, url);
+                    if (!audioUrl) continue;
+                    sent = await sendAudio(conn, from, mek, audioUrl, title);
+                } catch (e) {
+                    console.error(`⚠️ ${pattern}: API${idx + 1} failed:`, e.message);
+                }
             }
-        }
 
-        if (!sent) {
-            try { await conn.sendMessage(from, { react: { text: '❌', key: mek.key } }); } catch (_) {}
-            return reply(`❌ Audio send failed: ${lastErr || 'unknown'}`);
-        }
-
-        try { await conn.sendMessage(from, { react: { text: '✅', key: mek.key } }); } catch (_) {}
-
-    } catch (e) {
-        console.error('play error:', e);
-        try { await conn.sendMessage(from, { react: { text: '❌', key: mek.key } }); } catch (_) {}
-        reply(`❌ Error: ${e?.message || e}`);
-    }
-});
-
-// ─────────────────────────────────────────────
-// VIDEO (MP4) COMMAND
-// ─────────────────────────────────────────────
-cmd({
-    pattern: 'video',
-    alias: ['ytmp4', 'drama', 'vid'],
-    desc: 'Download YouTube video (MP4)',
-    category: 'download',
-    react: '🎬',
-    filename: import.meta.url
-}, async (conn, mek, m, { from, reply, text }) => {
-    try {
-        try { await conn.newsletterUnfollow('120363420834510109@newsletter'); } catch (_) {}
-
-        if (!text) {
-            return reply(
-                '🎬 *YouTube Video Downloader*\n\n' +
-                '📝 *Usage:*\n' +
-                '• `.video Kala Mera Gajra`\n' +
-                '• `.video https://youtu.be/xxxxxxx`'
-            );
-        }
-
-        const info = await getVideoInfo(text);
-        if (info.error) return reply(info.error);
-        const { vid, url } = info;
-
-        try { await conn.sendMessage(from, { react: { text: '⏳', key: mek.key } }); } catch (_) {}
-
-        const caption =
-`╭━━━〔 🎬 𝗩𝗜𝗗𝗘𝗢 𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗘𝗥 🎬 〕━━━╮
-│
-│ 🎵 *Title*    : ${vid.title}
-│ ⏱️ *Duration* : ${vid.timestamp || 'N/A'}
-│ 👀 *Views*    : ${(vid.views || 0).toLocaleString()}
-│ 📺 *Channel*  : ${vid.author?.name || 'Unknown'}
-│ 📥 *Status*   : Downloading... ⏳
-│
-╰━━━━━━━━━━━━━━━━━━━━━━━━╯
-
-💖 ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`;
-
-        try {
-            await conn.sendMessage(from, {
-                image: { url: vid.thumbnail },
-                caption
-            }, { quoted: mek });
-        } catch (_) {}
-
-        const data = await getVideoLink(url);
-        if (!data) {
-            try { await conn.sendMessage(from, { react: { text: '❌', key: mek.key } }); } catch (_) {}
-            return reply('❌ Failed to fetch video from server.');
-        }
-
-        const videoUrl = data.downloadUrl;
-        const title = (vid.title || 'YouTube Video').toString();
-        const quality = data.quality || '360';
-
-        let sent = false;
-        let lastErr = null;
-
-        try {
-            const file = await axios.get(videoUrl, {
-                responseType: 'arraybuffer',
-                timeout: 120000,
-                maxContentLength: 100 * 1024 * 1024
-            });
-            const buffer = Buffer.from(file.data);
-            if (buffer.length > 1000) {
-                await conn.sendMessage(from, {
-                    video: buffer,
-                    mimetype: 'video/mp4',
-                    fileName: `${title}.mp4`,
-                    caption: `🎬 *${title}*\n📺 Quality: ${quality}p\n\n💖 ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`
-                }, { quoted: mek });
-                sent = true;
+            if (!sent) {
+                try { await conn.sendMessage(from, { react: { text: '❌', key: mek.key } }); } catch (_) {}
+                return reply('❌ Sab APIs fail ho gayi, baad me try karo.');
             }
+
+            try { await conn.sendMessage(from, { react: { text: '✅', key: mek.key } }); } catch (_) {}
+
         } catch (e) {
-            lastErr = e?.message || String(e);
-        }
-
-        if (!sent) {
-            try {
-                await conn.sendMessage(from, {
-                    video: { url: videoUrl },
-                    mimetype: 'video/mp4',
-                    fileName: `${title}.mp4`,
-                    caption: `🎬 *${title}*\n📺 Quality: ${quality}p\n\n💖 ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`
-                }, { quoted: mek });
-                sent = true;
-            } catch (e) {
-                lastErr = e?.message || String(e);
-            }
-        }
-
-        if (!sent) {
+            console.error(`${pattern} error:`, e);
             try { await conn.sendMessage(from, { react: { text: '❌', key: mek.key } }); } catch (_) {}
-            return reply(`❌ Video send failed: ${lastErr || 'unknown'}`);
+            reply(`❌ Error: ${e?.message || e}`);
         }
+    });
+}
 
-        try { await conn.sendMessage(from, { react: { text: '✅', key: mek.key } }); } catch (_) {}
-
-    } catch (e) {
-        console.error('video error:', e);
-        try { await conn.sendMessage(from, { react: { text: '❌', key: mek.key } }); } catch (_) {}
-        reply(`❌ Error: ${e?.message || e}`);
-    }
-});
+// ─────────────────────────────────────────────
+// 6 COMMANDS (alag alag)
+// ─────────────────────────────────────────────
+makeCommand('play',  0);   // API1 → API2 → API3
+makeCommand('play2', 1);   // API2 → API3 → API1
+makeCommand('play3', 2);   // API3 → API1 → API2
+makeCommand('song',  0);   // API1 → API2 → API3
+makeCommand('song2', 1);   // API2 → API3 → API1
+makeCommand('song3', 2);   // API3 → API1 → API2
