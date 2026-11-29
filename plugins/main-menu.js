@@ -35,14 +35,22 @@ const formatCategory = (category, cmds) => {
     return `${title}${body}${footer}`;
 };
 
-// --- RANDOM NEWSLETTER CHANNELS ---
+// --- RANDOM NEWSLETTER CHANNELS (3 channels) ---
 const NEWSLETTER_CHANNELS = [
-    { jid: '120363426472060176@newsletter', name: 'AHMADTech' },
-    { jid: '120363427280163261@newsletter', name: 'AHMADTech' }
+    { jid: '120363427280163261@newsletter', name: 'AHMADTech' },
+    { jid: '120363431481085222@newsletter', name: 'AHMADTech' },
+    { jid: '120363426472060176@newsletter', name: 'AHMADTech' }
 ];
 
+// Har menu call par random channel, aur lagatar same channel repeat na ho
+let lastNewsletterIndex = -1;
 const getRandomNewsletter = () => {
-    return NEWSLETTER_CHANNELS[Math.floor(Math.random() * NEWSLETTER_CHANNELS.length)];
+    let idx;
+    do {
+        idx = Math.floor(Math.random() * NEWSLETTER_CHANNELS.length);
+    } while (idx === lastNewsletterIndex && NEWSLETTER_CHANNELS.length > 1);
+    lastNewsletterIndex = idx;
+    return NEWSLETTER_CHANNELS[idx];
 };
 
 // --- VOICE NOTE SUPPORT ---
