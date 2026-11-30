@@ -2,6 +2,15 @@ import axios from 'axios';
 import { cmd } from '../command.js';
 import config from '../config.js';
 
+// ✅ Add this function (or import it)
+function stylishMessage(title, fields = []) {
+    let text = `*${title}*\n\n`;
+    for (const f of fields) {
+        text += `${f.icon || '•'} *${f.label}:* ${f.value}\n`;
+    }
+    return text.trim();
+}
+
 cmd({
     pattern: "igdl",
     alias: ["instagram", "insta", "ig"],
@@ -19,7 +28,6 @@ cmd({
 
         await conn.sendMessage(from, { react: { text: '⏳', key: mek.key } });
 
-        // ─── Engine 1: Nexray (primary) ─────────────────────────
         let items = [];
         try {
             const r1 = await axios.get(`https://api.nexray.eu.cc/downloader/v1/instagram?url=${encodeURIComponent(url)}`, { timeout: 25000 });
@@ -28,7 +36,6 @@ cmd({
             console.error('Nexray IG error:', e.message);
         }
 
-        // ─── Engine 2: Aswin Sparky (fallback) ──────────────────
         if (items.length === 0) {
             try {
                 const r2 = await axios.get(`https://api-aswin-sparky.koyeb.app/api/downloader/igdl?url=${encodeURIComponent(url)}`, { timeout: 25000 });
@@ -38,27 +45,23 @@ cmd({
             }
         }
 
-        // ─── Check success ──────────────────────────────────────
         if (items.length === 0) {
             await conn.sendMessage(from, { react: { text: '❌', key: mek.key } });
             return reply("❌ Failed to fetch media. Invalid link or private content.");
         }
 
-        // ─── Filter for video items only ────────────────────────
         const videoItems = items.filter(item => item.type === 'video' && item.url);
         if (videoItems.length === 0) {
             await conn.sendMessage(from, { react: { text: '❌', key: mek.key } });
             return reply("❌ No video found in this post.");
         }
 
-        // ─── Build stylish caption ──────────────────────────────
         const fields = [
             { icon: '🎬', label: '𝗧𝘆𝗽𝗲', value: 'Video' },
             { icon: '✅', label: '𝗦𝘁𝗮𝘁𝘂𝘀', value: `Downloaded ${videoItems.length} video(s)` }
         ];
         const caption = stylishMessage('📥 𝗜𝗻𝘀𝘁𝗮𝗴𝗿𝗮𝗺 𝗗𝗼𝘄𝗻𝗹𝗼𝗮𝗱𝗲𝗿', fields);
 
-        // ─── Download and send each video ──────────────────────
         let successCount = 0;
         for (let i = 0; i < videoItems.length; i++) {
             const item = videoItems[i];
@@ -70,7 +73,6 @@ cmd({
             }
 
             try {
-                // ─── Download video as buffer ──────────────────
                 const videoBuffer = await axios.get(videoUrl, {
                     responseType: 'arraybuffer',
                     timeout: 120000,
