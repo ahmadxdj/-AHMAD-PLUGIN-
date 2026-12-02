@@ -20,31 +20,102 @@ function getVideoId(url) {
     return null;
 }
 
-async function getVideoInfo(text) {
-    let url = text;
-    let vid = null;
+// Minimal vid object (jab search poori tarah fail ho jaye)
+function fallbackVid(title, url = null) {
+    return {
+        title,
+        url,
+        thumbnail: null,
+        timestamp: 'N/A',
+        views: 0,
+        author: { name: 'Unknown' }
+    };
+}
 
+// Fallback 1: youtube-sr (optional, install ho to chalega)
+async function searchWithYoutubeSr(query) {
+    try {
+        const mod = await import('youtube-sr');
+        const YouTube = mod.default?.default || mod.default || mod.YouTube;
+        const r = await YouTube.searchOne(query, 'video');
+        if (!r) return null;
+        return {
+            title: r.title,
+            url: `https://youtube.com/watch?v=${r.id}`,
+            thumbnail: r.thumbnail?.url || null,
+            timestamp: r.durationFormatted || 'N/A',
+            views: r.views || 0,
+            author: { name: r.channel?.name || 'Unknown' }
+        };
+    } catch (_) {
+        return null;
+    }
+}
+
+// Fallback 2: oEmbed (sirf URL ke liye, chota response deta hai)
+async function oembedInfo(url) {
+    try {
+        const r = await axios.get(
+            `https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`,
+            { timeout: 15000 }
+        );
+        return {
+            title: r.data?.title || 'YouTube Audio',
+            url,
+            thumbnail: r.data?.thumbnail_url || null,
+            timestamp: 'N/A',
+            views: 0,
+            author: { name: r.data?.author_name || 'Unknown' }
+        };
+    } catch (_) {
+        return null;
+    }
+}
+
+async function getVideoInfo(text) {
+    // ---------- URL diya ho ----------
     if (/^https?:\/\//i.test(text)) {
         const videoId = getVideoId(text);
         if (!videoId) return { error: '❌ Invalid YouTube URL!' };
-        vid = await yts({ videoId });
-        url = `https://youtube.com/watch?v=${videoId}`;
-    } else {
-        const search = await yts(text);
-        if (!search?.videos?.length) return { error: '❌ No results found!' };
-        vid = search.videos[0];
-        url = vid.url;
+        const url = `https://youtube.com/watch?v=${videoId}`;
+
+        try {
+            const vid = await yts({ videoId });
+            if (vid) return { vid, url };
+        } catch (e) {
+            console.error('⚠️ yts (videoId) failed:', e.message);
+        }
+
+        const o = await oembedInfo(url);
+        if (o) return { vid: o, url };
+
+        return { vid: fallbackVid('YouTube Audio', url), url };
     }
 
-    if (!vid) return { error: '❌ Failed to fetch details!' };
-    return { vid, url };
+    // ---------- Naam se search ----------
+    try {
+        const search = await yts(text);
+        if (search?.videos?.length) {
+            const vid = search.videos[0];
+            return { vid, url: vid.url };
+        }
+        return { error: '❌ No results found!' };
+    } catch (e) {
+        console.error('⚠️ yts (search) failed:', e.message);
+    }
+
+    const sr = await searchWithYoutubeSr(text);
+    if (sr) return { vid: sr, url: sr.url };
+
+    // Aakhri raasta: query ko hi title bana do, APIs khud search karengi
+    return { vid: fallbackVid(text, null), url: null };
 }
 
 // ─────────────────────────────────────────────
-// 3 NEW APIs  (har ek mp3 link return karti hai)
+// 3 APIs  (har ek mp3 link return karti hai)
 // ─────────────────────────────────────────────
 const PROVIDERS = [
-    // API 1 - Qadeer
+    // API 1 - Qadeer (title/query se)
     async (vid, url) => {
         const r = await axios.get(
             `https://qadeer-xtech-apis.vercel.app/media/play?query=${encodeURIComponent(vid.title)}`,
@@ -52,15 +123,16 @@ const PROVIDERS = [
         );
         return r.data?.downloadUrl || null;
     },
-    // API 2 - Aswin Sparky
+    // API 2 - Aswin Sparky (URL chahiye)
     async (vid, url) => {
+        if (!url) return null;
         const r = await axios.get(
             `https://api-aswin-sparky.koyeb.app/api/downloader/song?search=${encodeURIComponent(url)}`,
             { timeout: 20000 }
         );
         return r.data?.data?.url || null;
     },
-    // API 3 - Faa
+    // API 3 - Faa (title/query se)
     async (vid, url) => {
         const r = await axios.get(
             `https://api-faa.my.id/faa/ytplay?query=${encodeURIComponent(vid.title)}`,
@@ -147,13 +219,17 @@ function makeCommand(pattern, startIndex) {
 💖 ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴀʜᴍᴀᴅ ʜᴀssᴀɴ`;
 
             try {
-                await conn.sendMessage(from, {
-                    image: { url: vid.thumbnail },
-                    caption
-                }, { quoted: mek });
+                if (vid.thumbnail) {
+                    await conn.sendMessage(from, {
+                        image: { url: vid.thumbnail },
+                        caption
+                    }, { quoted: mek });
+                } else {
+                    await conn.sendMessage(from, { text: caption }, { quoted: mek });
+                }
             } catch (_) {}
 
-            const title = (vid.title || 'YouTube Audio').toString();
+            const title = (vid.title || 'YouTube Audio').toString().replace(/[\\/:*?"<>|]/g, '');
             let sent = false;
 
             // order: startIndex se shuru, phir baaki
@@ -178,7 +254,7 @@ function makeCommand(pattern, startIndex) {
         } catch (e) {
             console.error(`${pattern} error:`, e);
             try { await conn.sendMessage(from, { react: { text: '❌', key: mek.key } }); } catch (_) {}
-            reply(`❌ Error: ${e?.message || e}`);
+            reply('❌ Kuch masla aa gaya, dobara try karo.');
         }
     });
 }
