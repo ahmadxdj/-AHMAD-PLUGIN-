@@ -123,7 +123,7 @@ async (conn, mek, m, { from }) => {
 // =====================================================
 cmd({
     pattern: "garib",
-    alias: ["garibvoice", "garibv"],
+    alias: ["garibvoice", "sheru"],
     desc: "Garib voice bhejta hai (sirf voice)",
     category: "fun",
     react: "🎙️",
