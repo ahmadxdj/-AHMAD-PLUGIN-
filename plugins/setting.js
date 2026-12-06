@@ -1158,3 +1158,35 @@ async (conn, mek, m, { from, reply, isCreator, args, updateUserConfig, userConfi
     await updateUserConfig(sanitizedNumber, userConfig);
     await reply(`✅ *Status reaction emojis set:*\n${emojis.join(', ')}`);
 });
+
+// ===============================
+// ANTI VIEW-ONCE COMMAND
+// ===============================
+cmd({
+    pattern: "antivv",
+    alias: ["antiviewonce", "antivo", "vvblock"],
+    desc: "Toggle Anti View-Once feature\n\nWhen ON: View-once media (photo/video/voice) is auto-revealed to bot's own chat",
+    category: "settings",
+    react: "👁️",
+    filename: __filename
+},
+async (conn, mek, m, { from, reply, isCreator, args, prefix, updateUserConfig, userConfig, sanitizedNumber }) => {
+    if (!isCreator) {
+        return reply("*📛 ᴛʜɪs ɪs ᴀɴ ᴏᴡɴᴇʀ ᴄᴏᴍᴍᴀɴᴅ.*");
+    }
+
+    if (!args[0]) {
+        return reply(`📌 *Usᴀɢᴇ:* antivv on/off\n*Cᴜʀʀᴇɴᴛ:* ${userConfig.ANTI_VV || 'false'}\n\n*Wʜᴇɴ ON:* View-once media will be auto-revealed to bot's own chat.`);
+    }
+
+    const value = args[0].toLowerCase();
+    if (value !== 'on' && value !== 'off') {
+        return reply('❌ *Pʟᴇᴀsᴇ ᴜsᴇ:* on ᴏʀ off');
+    }
+
+    const newValue = value === 'on' ? 'true' : 'false';
+    userConfig.ANTI_VV = newValue;
+    await updateUserConfig(sanitizedNumber, userConfig);
+
+    await reply(`✅ *Aɴᴛɪ Vɪᴇᴡ-Oɴᴄᴇ sᴇᴛ ᴛᴏ:* ${newValue}\n\n${newValue === 'true' ? '👁️ View-once media will now be auto-revealed.' : '⚪ View-once media will not be revealed.'}`);
+});
