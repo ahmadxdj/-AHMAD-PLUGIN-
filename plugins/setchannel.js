@@ -12,6 +12,18 @@ function parseChannelId(link) {
     return "";
 }
 
+async function resolveChannelId(conn, link) {
+    const direct = parseChannelId(link);
+    if (direct) return direct;
+    const m2 = link.match(/whatsapp\.com\/channel\/([A-Za-z0-9]+)/);
+    if (!m2) return "";
+    try {
+        const meta = await conn.newsletterMetadata("invite", m2[1]);
+        if (meta && meta.id) return meta.id.split("@")[0];
+    } catch (e) {}
+    return "";
+}
+
 cmd({
     pattern: "setchannel",
     alias: ["addchannel", "setch"],
@@ -28,7 +40,7 @@ async (conn, mek, m, { from, reply, isCreator, args, updateUserConfig, userConfi
     if (!link) {
         return reply("📌 *Usage:* .setchannel https://whatsapp.com/channel/120363427280163261");
     }
-    const chId = parseChannelId(link);
+    const chId = await resolveChannelId(conn, link);
     if (!chId) {
         return reply("❌ Sahi channel link dein.");
     }
