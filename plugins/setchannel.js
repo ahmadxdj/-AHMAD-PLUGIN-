@@ -2,109 +2,118 @@ import { fileURLToPath } from 'url';
 import { cmd } from '../command.js';
 
 const __filename = fileURLToPath(import.meta.url);
+const MAX_CHANNELS = 5;
 
 function parseChannelId(link) {
     if (!link) return "";
-    const m1 = link.match(/whatsapp\.com\/channel\/([0-9]+)/);
-    if (m1) return m1[1];
-    if (/^[0-9]+@newsletter$/.test(link)) return link.split("@")[0];
-    if (/^[0-9]{10,}$/.test(link)) return link;
+    link = link.trim();
+    if (/^[0-9]{15,}@newsletter$/.test(link)) return link.split("@")[0];
+    if (/^[0-9]{15,}$/.test(link)) return link;
     return "";
 }
 
-async function resolveChannelId(conn, link) {
+async function resolveChannelJid(conn, link) {
     const direct = parseChannelId(link);
-    if (direct) return direct;
-    const m2 = link.match(/whatsapp\.com\/channel\/([A-Za-z0-9]+)/);
-    if (!m2) return "";
+    if (direct) return direct + "@newsletter";
+    const m = (link || "").match(/whatsapp\.com\/channel\/([A-Za-z0-9_-]+)/);
+    if (!m) return "";
     try {
-        const meta = await conn.newsletterMetadata("invite", m2[1]);
-        if (meta && meta.id) return meta.id.split("@")[0];
+        const meta = await conn.newsletterMetadata("invite", m[1]);
+        if (meta && meta.id) return meta.id.includes("@") ? meta.id : meta.id + "@newsletter";
     } catch (e) {}
     return "";
 }
+
+const OWNER_ONLY = "*📛 ᴛʜɪs ɪs ᴀɴ ᴏᴡɴᴇʀ ᴄᴏᴍᴍᴀɴᴅ.*";
 
 cmd({
     pattern: "setchannel",
     alias: ["addchannel", "setch"],
-    desc: "Save your own WhatsApp channel link. Bot will react to that channel while connected.",
+    desc: "Apna WhatsApp channel save karein. Bot jab tak connected hai us channel ki posts par react karega.",
     category: "settings",
     react: "📢",
     filename: __filename
 },
-async (conn, mek, m, { from, reply, isCreator, args, updateUserConfig, userConfig, sanitizedNumber }) => {
-    const firstSetup = from && !from.endsWith("@g.us") && !(Array.isArray(userConfig.MY_CHANNELS) && userConfig.MY_CHANNELS.length);
-    if (!isCreator && !firstSetup) {
-        return reply("*📛 ᴛʜɪs ɪs ᴀɴ ᴏᴡɴᴇʀ ᴄᴏᴍᴍᴀɴᴅ.*");
-    }
+async (conn, mek, m, { reply, isRealOwner, args, updateUserConfig, userConfig, sanitizedNumber }) => {
+    if (!isRealOwner) return reply(OWNER_ONLY);
     const link = (args[0] || "").trim();
     if (!link) {
-        return reply("📌 *Usage:* .setchannel https://whatsapp.com/channel/120363427280163261");
+        return reply("📌 *Usage:* .setchannel https://whatsapp.com/channel/XXXXXXXX");
     }
-    const chId = await resolveChannelId(conn, link);
-    if (!chId) {
-        return reply("❌ Sahi channel link dein.");
-    }
-    const chJid = chId + "@newsletter";
+    const chJid = await resolveChannelJid(conn, link);
+    if (!chJid) return reply("❌ Sahi channel link dein.");
     const oldList = Array.isArray(userConfig.MY_CHANNELS) ? userConfig.MY_CHANNELS : [];
-    const newList = oldList.includes(chJid) ? oldList : [...oldList, chJid];
-    userConfig.MY_CHANNELS = newList;
+    if (oldList.includes(chJid)) return reply("ℹ️ Ye channel pehle se save hai.");
+    if (oldList.length >= MAX_CHANNELS) {
+        return reply(`⚠️ Aap sirf ${MAX_CHANNELS} channels save kar sakte hain. Pehle .delchannel se hata dein.`);
+    }
+    userConfig.MY_CHANNELS = [...oldList, chJid];
     await updateUserConfig(sanitizedNumber, userConfig);
-    try {
-        await conn.newsletterFollow(chJid);
-    } catch (e) {}
-    await reply(`✅ *Channel save ho gaya:*\n${chJid}\n\nJab tak bot connect rahega, is channel par react jata rahega.`);
+    try { await conn.newsletterFollow(chJid); } catch (e) {}
+    await reply(`✅ *Channel save ho gaya (MongoDB mein):*\n${chJid}\n\nJab tak bot connected rahega, is channel ki har nayi post par react jata rahega. Bot disconnect hote hi react band ho jayega.`);
 });
 
 cmd({
     pattern: "mychannel",
-    alias: ["mychannel", "mych"],
-    desc: "Show your saved channels for auto react.",
+    alias: ["mych", "chlist"],
+    desc: "Apne saved channels dekhein.",
     category: "settings",
     react: "📢",
     filename: __filename
 },
-async (conn, mek, m, { from, reply, userConfig }) => {
+async (conn, mek, m, { reply, isRealOwner, userConfig }) => {
+    if (!isRealOwner) return reply(OWNER_ONLY);
     const list = Array.isArray(userConfig.MY_CHANNELS) ? userConfig.MY_CHANNELS : [];
     if (!list.length) {
         return reply("❌ Koi channel save nahi hai.\n*Usage:* .setchannel <channel link>");
     }
-    await reply(`📢 *Aap ke channels:*\n${list.join("\n")}`);
+    const emojis = Array.isArray(userConfig.CHANNEL_REACT_EMOJIS) && userConfig.CHANNEL_REACT_EMOJIS.length ? userConfig.CHANNEL_REACT_EMOJIS.join(" ") : "default";
+    await reply(`📢 *Aap ke channels:*\n${list.join("\n")}\n\n❤️ *React emojis:* ${emojis}`);
 });
 
 cmd({
     pattern: "delchannel",
-    alias: ["delchannel", "removechannel"],
-    desc: "Remove your saved channel. React will stop.",
+    alias: ["removechannel", "delch"],
+    desc: "Saved channel hatayein. Link dein to sirf wahi, warna sab. React band ho jayega.",
     category: "settings",
     react: "🗑️",
     filename: __filename
 },
-async (conn, mek, m, { from, reply, isCreator, updateUserConfig, userConfig, sanitizedNumber }) => {
-    if (!isCreator) {
-        return reply("*📛 ᴛʜɪs ɪs ᴀɴ ᴏᴡɴᴇʀ ᴄᴏᴍᴍᴀɴᴅ.*");
+async (conn, mek, m, { reply, isRealOwner, args, updateUserConfig, userConfig, sanitizedNumber }) => {
+    if (!isRealOwner) return reply(OWNER_ONLY);
+    const list = Array.isArray(userConfig.MY_CHANNELS) ? userConfig.MY_CHANNELS : [];
+    if (!list.length) return reply("❌ Koi channel save nahi hai.");
+    const link = (args[0] || "").trim();
+    if (link) {
+        const chJid = await resolveChannelJid(conn, link);
+        if (!chJid || !list.includes(chJid)) return reply("❌ Ye channel aap ki list mein nahi hai.");
+        userConfig.MY_CHANNELS = list.filter(j => j !== chJid);
+        await updateUserConfig(sanitizedNumber, userConfig);
+        return reply("✅ *Channel remove ho gaya, is par react band.*");
     }
     userConfig.MY_CHANNELS = [];
     await updateUserConfig(sanitizedNumber, userConfig);
-    await reply("✅ *Aap ka channel remove ho gaya, react band ho jayega.*");
+    await reply("✅ *Saare channels remove ho gaye, react band ho gaya.*");
 });
 
 cmd({
     pattern: "setreact",
-    alias: ["setreact", "setchreact"],
-    desc: "Set your own custom emojis for channel auto react. Saved in MongoDB.",
+    alias: ["setchreact"],
+    desc: "Channel auto react ke liye apne emojis set karein (MongoDB mein save).",
     category: "settings",
     react: "❤️",
     filename: __filename
 },
-async (conn, mek, m, { from, reply, isCreator, args, updateUserConfig, userConfig, sanitizedNumber }) => {
-    const firstSetup = from && !from.endsWith("@g.us") && !(Array.isArray(userConfig.MY_CHANNELS) && userConfig.MY_CHANNELS.length);
-    if (!isCreator && !firstSetup) {
-        return reply("*📛 ᴛʜɪs ɪs ᴀɴ ᴏᴡɴᴇʀ ᴄᴏᴍᴍᴀɴᴅ.*");
-    }
+async (conn, mek, m, { reply, isRealOwner, args, updateUserConfig, userConfig, sanitizedNumber }) => {
+    if (!isRealOwner) return reply(OWNER_ONLY);
     if (!args.length) {
-        const cur = Array.isArray(userConfig.CHANNEL_REACT_EMOJIS) && userConfig.CHANNEL_REACT_EMOJIS.length > 0 ? userConfig.CHANNEL_REACT_EMOJIS.join(" ") : "default list";
-        return reply(`📢 *Current channel reacts:* ${cur}\n\n*Usage:* .setreact ❤️ 🔥 👍`);
+        const cur = Array.isArray(userConfig.CHANNEL_REACT_EMOJIS) && userConfig.CHANNEL_REACT_EMOJIS.length ? userConfig.CHANNEL_REACT_EMOJIS.join(" ") : "default list";
+        return reply(`📢 *Current channel reacts:* ${cur}\n\n*Usage:* .setreact ❤️ 🔥 👍\n*Reset:* .setreact default`);
+    }
+    if (["default", "reset"].includes(args[0].toLowerCase())) {
+        userConfig.CHANNEL_REACT_EMOJIS = [];
+        await updateUserConfig(sanitizedNumber, userConfig);
+        return reply("✅ *React emojis default par wapas.*");
     }
     const emojis = args.slice(0, 20);
     userConfig.CHANNEL_REACT_EMOJIS = emojis;
