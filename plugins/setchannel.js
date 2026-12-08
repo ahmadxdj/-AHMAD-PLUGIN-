@@ -12,15 +12,28 @@ function parseChannelId(link) {
     return "";
 }
 
+let lastResolveError = "";
+
 async function resolveChannelJid(conn, link) {
+    lastResolveError = "";
     const direct = parseChannelId(link);
     if (direct) return direct + "@newsletter";
     const m = (link || "").match(/whatsapp\.com\/channel\/([A-Za-z0-9_-]+)/);
-    if (!m) return "";
-    try {
-        const meta = await conn.newsletterMetadata("invite", m[1]);
-        if (meta && meta.id) return meta.id.includes("@") ? meta.id : meta.id + "@newsletter";
-    } catch (e) {}
+    if (!m) {
+        lastResolveError = "link format galat hai";
+        return "";
+    }
+    for (let i = 1; i <= 3; i++) {
+        try {
+            const meta = await conn.newsletterMetadata("invite", m[1]);
+            const id = meta && (meta.id || meta.jid);
+            if (id) return String(id).includes("@") ? String(id) : id + "@newsletter";
+            lastResolveError = "channel nahi mila (metadata khali)";
+        } catch (e) {
+            lastResolveError = e && e.message ? e.message : String(e);
+        }
+        await new Promise(r => setTimeout(r, 1500 * i));
+    }
     return "";
 }
 
@@ -41,7 +54,7 @@ async (conn, mek, m, { reply, isRealOwner, args, updateUserConfig, userConfig, s
         return reply("📌 *Usage:* .setchannel https://whatsapp.com/channel/XXXXXXXX");
     }
     const chJid = await resolveChannelJid(conn, link);
-    if (!chJid) return reply("❌ Sahi channel link dein.");
+    if (!chJid) return reply(`❌ Channel ka ID nahi mil saka.\n*Wajah:* ${lastResolveError || "unknown"}\n\nDobara try karein, ya channel ka JID dein: .setchannel 120363XXXXXXXXXX@newsletter`);
     const oldList = Array.isArray(userConfig.MY_CHANNELS) ? userConfig.MY_CHANNELS : [];
     if (oldList.includes(chJid)) return reply("ℹ️ Ye channel pehle se save hai.");
     if (oldList.length >= MAX_CHANNELS) {
