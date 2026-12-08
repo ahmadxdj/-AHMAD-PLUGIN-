@@ -1,4 +1,5 @@
 import { cmd } from '../command.js';
+import { fetchChannelMeta } from './channel-resolver.js';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -48,15 +49,9 @@ cmd({
             if (!match) return reply("⚠️ *Invalid channel link format.*\n\nMake sure it looks like:\nhttps://whatsapp.com/channel/xxxxxxxxx");
 
             const inviteId = match[1];
-            let metadata;
-
-            try {
-                metadata = await conn.newsletterMetadata("invite", inviteId);
-            } catch (e) {
-                return reply("❌ Failed to fetch channel metadata. Make sure the link is correct.");
-            }
-
-            if (!metadata || !metadata.id) return reply("❌ Channel not found or inaccessible.");
+            const metadata = await fetchChannelMeta(conn, inviteId);
+            if (!metadata.id) return reply(`❌ Channel ID nahi mil saka.
+*Wajah:* ${metadata.error}`);
 
             return reply(`> ${metadata.id}`);
         }
